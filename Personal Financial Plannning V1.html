@@ -1,0 +1,1343 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Spending Dashboard</title>
+
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.js"></script>
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.js";
+    }
+  </script>
+
+  <!-- SheetJS full build (XLS + XLSX) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.20.2/xlsx.full.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#f7f8fb;
+      --card:#ffffff;
+      --text:#111827;
+      --muted:#6b7280;
+      --line:#e5e7eb;
+      --accent:#07877b;
+      --radius:14px;
+      --shadow:0 6px 20px rgba(17,24,39,0.08);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono","Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+    }
+    [data-theme="dark"]{
+      --bg:#0b1020;
+      --card:#111a33;
+      --text:#e8efff;
+      --muted:#a6b6d6;
+      --line:rgba(255,255,255,0.12);
+      --shadow:0 10px 26px rgba(0,0,0,0.35);
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font-family:var(--sans); background:var(--bg); color:var(--text)}
+    header{max-width:1200px; margin:0 auto; padding:18px 16px 10px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap}
+    h1{margin:0; font-size:18px}
+    .sub{color:var(--muted); font-size:12px; margin-top:6px; line-height:1.4}
+    main{max-width:1200px; margin:0 auto; padding:0 16px 28px}
+    .grid{display:grid; grid-template-columns: 1.3fr 0.7fr; gap:12px}
+    @media (max-width: 980px){ .grid{grid-template-columns:1fr} }
+    .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); padding:14px}
+    .title{display:flex; justify-content:space-between; align-items:flex-end; gap:10px; margin-bottom:10px}
+    .title h2{margin:0; font-size:14px}
+    .meta{color:var(--muted); font-size:12px}
+    .controls{display:flex; gap:8px; flex-wrap:wrap; align-items:center}
+    input[type=file]{border:1px solid var(--line); border-radius:12px; padding:10px; background:var(--card); color:var(--text); width:360px; max-width:100%}
+    button{cursor:pointer; border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:var(--card); font-weight:800; color:var(--text)}
+    button.primary{border-color:rgba(7,135,123,0.35); background:rgba(7,135,123,0.10)}
+    button:hover{filter:brightness(0.98)}
+    .row{display:flex; gap:10px; flex-wrap:wrap}
+    .kpi{flex:1; min-width:180px; border:1px solid var(--line); border-radius:12px; padding:12px; background:rgba(255,255,255,0.02)}
+    .kpi .label{color:var(--muted); font-size:11px}
+    .kpi .value{font-size:18px; font-weight:900; margin-top:6px}
+    .kpi .hint{color:var(--muted); font-size:11px; margin-top:4px; line-height:1.35}
+    table{width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:rgba(255,255,255,0.02)}
+    th,td{padding:10px 10px; font-size:12px; border-bottom:1px solid var(--line); text-align:left}
+    th{background:rgba(0,0,0,0.04); color:var(--muted); font-weight:900}
+    [data-theme="dark"] th{background:rgba(255,255,255,0.06)}
+    tr:last-child td{border-bottom:none}
+    .mono{font-family:var(--mono)}
+    .muted{color:var(--muted)}
+    .bar{height:10px; background:rgba(255,255,255,0.10); border-radius:999px; overflow:hidden}
+    .bar>div{height:100%; background:linear-gradient(90deg, var(--accent), #fbbf24)}
+    .two{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+    @media (max-width: 680px){ .two{grid-template-columns:1fr} }
+    .notice{font-size:12px; color:var(--muted); line-height:1.45}
+    .toast{
+      margin-top:10px;
+      border:1px dashed var(--line);
+      border-radius:12px;
+      padding:10px 12px;
+      background:rgba(255,255,255,0.03);
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.45;
+    }
+    .pill{display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); background:var(--card); padding:8px 10px; border-radius:999px; font-size:12px; color:var(--muted)}
+    .dot{width:8px; height:8px; border-radius:50%; background:var(--accent)}
+    .hidden{display:none}
+    .svgBox{border:1px solid var(--line); border-radius:12px; padding:10px; background:rgba(255,255,255,0.02)}
+    #google_translate_element{
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:8px 10px;
+      background:var(--card);
+    }
+    body { top: 0 !important; }
+    .goog-te-banner-frame{ display:none !important; }
+
+    .fieldGrid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+    @media (max-width: 680px){ .fieldGrid{grid-template-columns:1fr} }
+    .field label{display:block; font-size:11px; color:var(--muted); margin-bottom:6px; font-weight:800}
+    .field input{
+      width:100%; border:1px solid var(--line); border-radius:12px; padding:10px;
+      background:var(--card); color:var(--text); outline:none;
+    }
+    .resultBox{
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:10px 12px;
+      background:rgba(255,255,255,0.02);
+      font-size:12px;
+      line-height:1.55;
+    }
+  </style>
+</head>
+
+<body>
+<header>
+  <div>
+    <h1>Spending Dashboard</h1>
+    <div class="sub">
+      Upload your statement (PDF / Excel / CSV) to view spending summary, trends, categories, and planning tools.
+    </div>
+  </div>
+  <div class="controls">
+    <div class="pill"><span class="dot"></span><span id="runMode">Ready</span></div>
+    <button id="themeBtn" class="primary" title="Toggle theme">🌙 Dark</button>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <div class="title">
+      <h2>Privacy & Security</h2>
+      <div class="meta">Your data stays with you</div>
+    </div>
+    <div class="notice">
+      <b>Secure by design:</b> your statement is processed <b>only in your browser</b>. We do <b>not</b> upload, store, or use your data for any other purpose.
+      <br/>
+      <b>Tip:</b> If a PDF is protected/scanned, upload the <b>Excel/CSV</b> version.
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px;">
+    <div class="title">
+      <h2>Upload Statement</h2>
+      <div class="meta">Supports bank formats (Withdrawal / Deposit)</div>
+    </div>
+
+    <div class="controls">
+      <input id="fileAny" type="file"
+        accept=".pdf,.csv,.xlsx,.xls,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+      <button id="analyzeBtn" class="primary">Analyze</button>
+      <button id="demoBtn">Demo</button>
+      <div id="google_translate_element" title="Translate"></div>
+    </div>
+
+    <div class="toast" id="hintBox">
+      <b>Bank statements supported:</b>
+      <span class="mono">Date, Narration, Value Dt, Withdrawal Amt., Deposit Amt., Closing Balance</span>
+      <br/>
+      <b>Note:</b> Excel data is read using displayed cell values to avoid mismatch.
+    </div>
+  </div>
+
+  <div class="grid" style="margin-top:12px;">
+    <!-- LEFT -->
+    <div class="card">
+      <div class="title">
+        <h2>Summary</h2>
+        <div class="meta" id="periodMeta">Period: —</div>
+      </div>
+
+      <div class="row">
+        <div class="kpi">
+          <div class="label">Total Spent</div>
+          <div class="value" id="spent">₹0</div>
+          <div class="hint">Withdrawals / Debits</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Total Received</div>
+          <div class="value" id="received">₹0</div>
+          <div class="hint">Deposits / Credits</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Net Outflow</div>
+          <div class="value" id="net">₹0</div>
+          <div class="hint">Spent − Received</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Estimated Monthly Surplus</div>
+          <div class="value" id="surplus">₹0</div>
+          <div class="hint">Received − Spent (monthly average)</div>
+        </div>
+      </div>
+
+      <div class="two" style="margin-top:12px;">
+        <div>
+          <div class="title">
+            <h2>Monthly Trend</h2>
+            <div class="meta">Paid (trend)</div>
+          </div>
+          <div class="svgBox">
+            <div id="trendSvgWrap"></div>
+            <table style="margin-top:10px">
+              <thead>
+                <tr><th>Month</th><th>Paid</th><th>Received</th><th>Net</th></tr>
+              </thead>
+              <tbody id="monthTable"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="title">
+            <h2>Categories</h2>
+            <div class="meta">Spending split</div>
+          </div>
+          <table>
+            <thead>
+              <tr><th>Category</th><th>Amount</th><th>Share</th></tr>
+            </thead>
+            <tbody id="catTable"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="two" style="margin-top:12px;">
+        <div>
+          <div class="title">
+            <h2>Top Narrations / Merchants</h2>
+            <div class="meta">Paid only</div>
+          </div>
+          <table>
+            <thead><tr><th>Narration</th><th>Count</th><th>Amount</th></tr></thead>
+            <tbody id="merchantTable"></tbody>
+          </table>
+        </div>
+
+        <div>
+          <div class="title">
+            <h2>Small Spends</h2>
+            <div class="meta">&lt; ₹100</div>
+          </div>
+          <div class="kpi" style="box-shadow:none">
+            <div class="label">Count</div>
+            <div class="value" id="microCount">0</div>
+            <div class="hint">Frequent small spends can reduce monthly surplus</div>
+          </div>
+          <div class="kpi" style="margin-top:10px; box-shadow:none">
+            <div class="label">Total Amount</div>
+            <div class="value" id="microAmount">₹0</div>
+            <div class="hint">Try setting a weekly limit for this bucket</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="card">
+      <div class="title">
+        <h2>Money Health Score</h2>
+        <div class="meta">Simple indicator</div>
+      </div>
+
+      <div class="kpi" style="box-shadow:none">
+        <div class="label">Score (0–100)</div>
+        <div class="value" id="score">—</div>
+        <div class="hint" id="scoreHint">Upload a statement to calculate.</div>
+      </div>
+
+      <table style="margin-top:10px">
+        <thead><tr><th>Component</th><th>Impact</th><th>Note</th></tr></thead>
+        <tbody id="scoreBreakdown"></tbody>
+      </table>
+
+      <div class="title" style="margin-top:14px">
+        <h2>Plan Tools</h2>
+        <div class="meta">SIP & Loan calculations</div>
+      </div>
+
+      <!-- SIP calculator -->
+      <div class="resultBox">
+        <b>SIP Goal Calculator</b><br/>
+        Enter your goal details to estimate a monthly SIP amount.
+      </div>
+      <div class="fieldGrid" style="margin-top:10px;">
+        <div class="field">
+          <label>Goal Amount (₹)</label>
+          <input id="sipGoal" type="number" value="500000" min="0" step="1000"/>
+        </div>
+        <div class="field">
+          <label>Time (Years)</label>
+          <input id="sipYears" type="number" value="5" min="1" step="1"/>
+        </div>
+        <div class="field">
+          <label>Expected Return (% p.a.)</label>
+          <input id="sipRate" type="number" value="12" min="0" step="0.5"/>
+        </div>
+        <div class="field">
+          <label>Monthly SIP Budget (₹) (optional)</label>
+          <input id="sipBudget" type="number" value="" min="0" step="500"/>
+        </div>
+      </div>
+      <div class="controls" style="margin-top:10px;">
+        <button id="sipCalcBtn" class="primary">Calculate SIP</button>
+      </div>
+      <div class="resultBox" id="sipResult" style="margin-top:10px;">—</div>
+
+      <!-- Loan calculator -->
+      <div class="resultBox" style="margin-top:12px;">
+        <b>Loan Early Closure</b><br/>
+        Estimate how faster you can close a loan by paying an extra amount monthly.
+      </div>
+      <div class="fieldGrid" style="margin-top:10px;">
+        <div class="field">
+          <label>Loan Principal (₹)</label>
+          <input id="loanP" type="number" value="500000" min="0" step="1000"/>
+        </div>
+        <div class="field">
+          <label>Interest Rate (% p.a.)</label>
+          <input id="loanR" type="number" value="12" min="0" step="0.1"/>
+        </div>
+        <div class="field">
+          <label>Tenure (Months)</label>
+          <input id="loanN" type="number" value="60" min="1" step="1"/>
+        </div>
+        <div class="field">
+          <label>Extra Monthly Payment (₹)</label>
+          <input id="loanExtra" type="number" value="2000" min="0" step="100"/>
+        </div>
+      </div>
+      <div class="controls" style="margin-top:10px;">
+        <button id="loanCalcBtn" class="primary">Calculate Loan Savings</button>
+      </div>
+      <div class="resultBox" id="loanResult" style="margin-top:10px;">—</div>
+
+      <div class="title" style="margin-top:14px">
+        <h2>Next Step</h2>
+        <div class="meta">Optional</div>
+      </div>
+
+      <div class="notice">
+        Want help building a monthly plan based on your pattern? You can connect with our team for guidance.
+      </div>
+
+      <div class="controls" style="margin-top:10px">
+        <button id="ctaBtn" class="primary">Connect Now</button>
+      </div>
+
+      <div class="notice" style="margin-top:10px">
+        Note: This dashboard is for awareness and guidance. It does not provide investment advice.
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPORTS MOVED TO BOTTOM -->
+  <div class="card" style="margin-top:12px;">
+    <div class="title">
+      <h2>Exports</h2>
+      <div class="meta">One-click download</div>
+    </div>
+    <div class="controls">
+      <button id="exportTxCsvBtn" class="hidden">Export Transactions CSV</button>
+      <button id="exportSummaryCsvBtn" class="hidden">Export Category Summary CSV</button>
+    </div>
+    <div class="notice" style="margin-top:8px">
+      Exports are generated locally from your uploaded file.
+    </div>
+  </div>
+</main>
+
+<script>
+/* =========================
+   CONFIG
+========================= */
+const CTA_URL = "https://hello.geojit.com/#/";
+const CTA_LABEL = "Connect Now";
+
+/* =========================
+   Theme
+========================= */
+function setTheme(theme){
+  document.documentElement.setAttribute("data-theme", theme);
+  localStorage.setItem("theme", theme);
+  document.getElementById("themeBtn").textContent = theme === "dark" ? "☀️ Light" : "🌙 Dark";
+}
+(function initTheme(){ setTheme(localStorage.getItem("theme") || "light"); })();
+
+/* =========================
+   Helpers
+========================= */
+const fmtINR = (n) => {
+  const sign = n < 0 ? "-" : "";
+  n = Math.abs(n);
+  return sign + "₹" + n.toLocaleString("en-IN", {maximumFractionDigits: 2, minimumFractionDigits: 0});
+};
+const normalizeName = (s) => (s || "")
+  .replace(/\s+/g, " ")
+  .replace(/[^\w\s.&'/-]/g, "")
+  .trim()
+  .toLowerCase();
+
+function sumBy(arr, fn){ return arr.reduce((a,x)=>a+(fn(x)||0),0); }
+function groupBy(arr, keyFn){
+  const map = new Map();
+  for (const x of arr){
+    const k = keyFn(x);
+    map.set(k, (map.get(k)||[]).concat([x]));
+  }
+  return map;
+}
+function pct(part, total){ return total ? (part/total)*100 : 0; }
+function clamp(x, a, b){ return Math.max(a, Math.min(b, x)); }
+
+function parseNumberLoose(v){
+  if (v == null) return NaN;
+  if (typeof v === "number") return v;
+  const s = String(v).replace(/[₹,\s]/g,"").trim();
+  if (!s) return NaN;
+  // handle "1,234.00" "1234.00" "1234"
+  const n = Number(s);
+  return isFinite(n) ? n : NaN;
+}
+
+function formatDateYYYYMMDD(d){
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth()+1).padStart(2,"0");
+  const dd = String(d.getDate()).padStart(2,"0");
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function excelCellToText(cell){
+  // cell can be: undefined, {v,w,t}, Date object (sometimes), number, string
+  if (!cell) return "";
+  if (cell instanceof Date) return formatDateYYYYMMDD(cell);
+  if (typeof cell === "string") return cell.trim();
+  if (typeof cell === "number") return String(cell);
+
+  // SheetJS cell object
+  if (typeof cell === "object") {
+    if (cell.w != null && String(cell.w).trim() !== "") return String(cell.w).trim(); // displayed text
+    if (cell.v instanceof Date) return formatDateYYYYMMDD(cell.v);
+    if (typeof cell.v === "number") return String(cell.v);
+    if (typeof cell.v === "string") return cell.v.trim();
+  }
+  return String(cell).trim();
+}
+
+function excelCellToDateString(cell){
+  if (!cell) return "";
+  // Date object
+  if (cell instanceof Date) return formatDateYYYYMMDD(cell);
+
+  // Cell object
+  if (typeof cell === "object") {
+    // already parsed date
+    if (cell.v instanceof Date) return formatDateYYYYMMDD(cell.v);
+
+    // if v is number (Excel serial)
+    if (typeof cell.v === "number") {
+      const dc = XLSX.SSF.parse_date_code(cell.v);
+      if (dc && dc.y && dc.m && dc.d) {
+        const d = new Date(dc.y, dc.m-1, dc.d);
+        return formatDateYYYYMMDD(d);
+      }
+    }
+
+    // fallback to displayed text
+    if (cell.w) return String(cell.w).trim();
+    if (cell.v) return String(cell.v).trim();
+  }
+
+  // string fallback
+  if (typeof cell === "string") return cell.trim();
+  return String(cell).trim();
+}
+
+function monthKeyFromDate(dateStr){
+  if(!dateStr) return "Unknown";
+  const s = String(dateStr).trim();
+
+  // dd/mm/yyyy
+  let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if(m){
+    const d = new Date(Number(m[3]), Number(m[2])-1, Number(m[1]));
+    const mon = d.toLocaleString("en-US",{month:"short"});
+    return `${mon} ${d.getFullYear()}`;
+  }
+
+  // dd Mon, yyyy
+  m = s.match(/\d{1,2}\s+([A-Za-z]{3}),\s+(\d{4})/);
+  if (m) return `${m[1]} ${m[2]}`;
+
+  const d = new Date(s);
+  if (!isNaN(d.getTime())){
+    const mon = d.toLocaleString("en-US",{month:"short"});
+    return `${mon} ${d.getFullYear()}`;
+  }
+
+  return "Unknown";
+}
+
+/* =========================
+   Categories
+========================= */
+const CATEGORY_RULES = [
+  { name:"School", match:["school","tuition","fees","book","stationery","uniform","kids","exam"]},
+  { name:"Fuel", match:["petrol","diesel","indian oil","bharat petroleum","hp petrol","fastag","fuel","workshop","service","tyre"]},
+  { name:"Travel", match:["airbnb","stay","trip","tourist","irctc","uber","ola","makemytrip","flight","rail","hotel"]},
+  { name:"Medical", match:["hospital","eye","medical","pharma","clinic","lab","diagnostic","health"]},
+  { name:"Gifts", match:["flowers","cakes","birthday","anniversary","gift"]},
+  { name:"Food", match:["restaurant","baker","bakery","juice","chai","coffee","swiggy","zomato","canteen","food"]},
+  { name:"Groceries", match:["lulu","mart","supermarket","store","hyper","grocery"]},
+  { name:"Utilities", match:["kseb","electric","billdesk","water","gas","broadband","recharge","utility"]},
+  { name:"Subscriptions", match:["apple","spotify","netflix","prime","google one","bookmyshow","subscription"]},
+  { name:"Shopping", match:["fashion","electronics","salon","home centre","decathlon","amazon","flipkart"]},
+];
+
+function looksLikeOrg(merchantNorm){
+  const orgTokens = ["private","limited","ltd","enterprises","company","store","mart","hospital","bank","services","restaurant","pharmacy","hotel","centre","center","billdesk","pay"];
+  return orgTokens.some(t => merchantNorm.includes(t));
+}
+function categorize(tx){
+  const m = normalizeName(tx.merchant);
+  if (tx.type === "received") return "Received";
+  if (tx.type === "self_transfer") return "Transfer";
+
+  for (const rule of CATEGORY_RULES){
+    if (rule.match.some(k => m.includes(k))) return rule.name;
+  }
+  const words = m.split(" ").filter(Boolean);
+  if (tx.type === "paid" && !looksLikeOrg(m) && words.length <= 6) return "Transfer";
+  return "Other";
+}
+
+/* =========================
+   Score
+========================= */
+function computeMoneyHealthScore({paid, totalSpent, cats, microCount, merchants}){
+  const getAmt = (name) => (cats.find(x=>x.cat===name)?.amt || 0);
+
+  const foodShare = pct(getAmt("Food"), totalSpent);
+  const subsShare = pct(getAmt("Subscriptions"), totalSpent);
+  const transferShare = pct(getAmt("Transfer"), totalSpent);
+
+  const microScore = clamp(100 - (microCount*1.2), 40, 100);
+  const foodScore  = clamp(100 - (foodShare*2.0), 30, 100);
+  const subsScore  = clamp(100 - (subsShare*3.0), 40, 100);
+  const transferScore = clamp(100 - (transferShare*2.0), 30, 100);
+
+  const uniq = merchants.length;
+  const structureScore = clamp(100 - (uniq*0.3), 50, 100);
+
+  const weighted =
+    microScore*0.22 +
+    foodScore*0.25 +
+    subsScore*0.12 +
+    transferScore*0.23 +
+    structureScore*0.18;
+
+  const score = Math.round(weighted);
+
+  const hint = score >= 80 ? "Strong control. You may be able to increase monthly surplus with small optimisations."
+              : score >= 60 ? "Good control, but some leakage exists. Limits for key categories can help."
+              : "Spending appears scattered. A simple monthly plan and limits can improve control.";
+
+  const breakdown = [
+    {name:"Small Spend Control", impact:22, score:microScore, note:`Small spends count: ${microCount}`},
+    {name:"Food Control", impact:25, score:foodScore, note:`Food share: ${foodShare.toFixed(1)}%`},
+    {name:"Subscription Control", impact:12, score:subsScore, note:`Subscriptions share: ${subsShare.toFixed(1)}%`},
+    {name:"Transfer Control", impact:23, score:transferScore, note:`Transfers share: ${transferShare.toFixed(1)}%`},
+    {name:"Spending Structure", impact:18, score:structureScore, note:`Unique narrations: ${uniq}`},
+  ];
+  return {score, hint, breakdown};
+}
+function renderScore(obj){
+  document.getElementById("score").textContent = obj.score;
+  document.getElementById("scoreHint").textContent = obj.hint;
+  const tbody = document.getElementById("scoreBreakdown");
+  tbody.innerHTML = "";
+  obj.breakdown.forEach(b=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${b.name}</td><td class="mono">${b.impact}%</td><td><span class="mono">${Math.round(b.score)}</span> • <span class="muted">${b.note}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+/* =========================
+   Trend SVG
+========================= */
+function trendSvg(months, paidVals){
+  const theme = document.documentElement.getAttribute("data-theme") || "light";
+  const w = 520, h = 160, pad = 18;
+  const maxV = Math.max(1, ...paidVals);
+  const xStep = (w - pad*2) / Math.max(1, months.length-1);
+
+  const pts = paidVals.map((v,i)=>{
+    const x = pad + i*xStep;
+    const y = pad + (h - pad*2) * (1 - v/maxV);
+    return [x,y];
+  });
+
+  const d = pts.map((p,i)=> (i===0?`M ${p[0]} ${p[1]}`:`L ${p[0]} ${p[1]}`)).join(" ");
+  const area = `${d} L ${pad + (months.length-1)*xStep} ${h-pad} L ${pad} ${h-pad} Z`;
+
+  const labelColor = theme==="dark" ? "#a6b6d6" : "#6b7280";
+  const bg = theme==="dark" ? "#111a33" : "#ffffff";
+
+  const labels = months.map((m,i)=>{
+    const x = pad + i*xStep;
+    return `<text x="${x}" y="${h-4}" font-size="11" fill="${labelColor}" text-anchor="middle">${m.split(" ")[0]}</text>`;
+  }).join("");
+
+  return `
+  <svg width="100%" viewBox="0 0 ${w} ${h}" role="img" aria-label="Monthly spend trend">
+    <rect x="0" y="0" width="${w}" height="${h}" fill="${bg}"/>
+    <path d="${area}" fill="rgba(7,135,123,0.14)"></path>
+    <path d="${d}" fill="none" stroke="rgba(7,135,123,0.98)" stroke-width="3" stroke-linecap="round"></path>
+    ${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="rgba(7,135,123,0.98)"></circle>`).join("")}
+    ${labels}
+  </svg>`;
+}
+
+/* =========================
+   Header row detection
+========================= */
+function normalizeHeader(h){
+  return normalizeName(h).replace(/\s+/g,"").replace(/[^a-z0-9]/g,"");
+}
+function findLikelyHeaderRow(rows){
+  const maxScan = Math.min(40, rows.length);
+  for (let i=0;i<maxScan;i++){
+    const r = rows[i] || [];
+    const norm = r.map(x=>normalizeHeader(String(x ?? "")));
+    const hasDate = norm.includes("date") || norm.some(x=>x.includes("valuedt"));
+    const hasNarr = norm.some(x=>x.includes("narration") || x.includes("description") || x.includes("particulars"));
+    const hasWorD = norm.some(x=>x.includes("withdrawal") || x.includes("debit") || x.includes("deposit") || x.includes("credit"));
+    if (hasDate && (hasNarr || hasWorD)) return i;
+  }
+  return 0;
+}
+
+function isBankStatementHeaderMap(headersNorm){
+  const hasNarr = headersNorm.includes("narration") || headersNorm.includes("particulars") || headersNorm.includes("description");
+  const hasW = headersNorm.some(h => h.includes("withdrawal") || h.includes("debit"));
+  const hasD = headersNorm.some(h => h.includes("deposit") || h.includes("credit"));
+  const hasDate = headersNorm.includes("date") || headersNorm.some(h => h.includes("valuedt"));
+  return hasNarr && (hasW || hasD) && hasDate;
+}
+function detectBankCols(headers){
+  const hn = headers.map(normalizeHeader);
+  const idxOf = (pred) => hn.findIndex(pred);
+
+  const dateIdx = idxOf(h => h === "date") >= 0 ? idxOf(h => h === "date") : idxOf(h => h.includes("valuedt"));
+  const narrIdx = idxOf(h => h.includes("narration") || h.includes("description") || h.includes("particulars"));
+  const wIdx = idxOf(h => h.includes("withdrawal") || h.includes("debit"));
+  const dIdx = idxOf(h => h.includes("deposit") || h.includes("credit"));
+  const balIdx = idxOf(h => h.includes("closingbalance") || (h.includes("balance") && !h.includes("available")));
+  return {dateIdx, narrIdx, wIdx, dIdx, balIdx};
+}
+
+/* =========================
+   Robust Excel read: keep displayed values to avoid mismatch
+========================= */
+function sheetToRowsWithCells(ws){
+  // range
+  const ref = ws["!ref"];
+  if (!ref) return [];
+  const range = XLSX.utils.decode_range(ref);
+  const rows = [];
+  for (let R = range.s.r; R <= range.e.r; ++R) {
+    const row = [];
+    for (let C = range.s.c; C <= range.e.c; ++C) {
+      const addr = XLSX.utils.encode_cell({r:R,c:C});
+      row.push(ws[addr] || null);
+    }
+    // keep even if empty; header detection will handle
+    rows.push(row);
+  }
+  return rows;
+}
+
+function parseRowsBankStatementCellAware(rowsCells, sourceLabel){
+  // header row is first row in given slice
+  const headers = (rowsCells[0] || []).map(c => (c ? (c.w ?? c.v ?? "") : "")).map(x=>String(x ?? ""));
+  const cols = detectBankCols(headers);
+
+  const txns = [];
+  for (let i=1;i<rowsCells.length;i++){
+    const r = rowsCells[i] || [];
+    const date = excelCellToDateString(r[cols.dateIdx]);
+    const narration = excelCellToText(r[cols.narrIdx]);
+
+    const w = parseNumberLoose(excelCellToText(r[cols.wIdx]));
+    const d = parseNumberLoose(excelCellToText(r[cols.dIdx]));
+
+    if (!date && !narration && !isFinite(w) && !isFinite(d)) continue;
+
+    if (isFinite(w) && w > 0){
+      const tx = { date, type:"paid", merchant:(narration || "Withdrawal"), amount:w, source:sourceLabel };
+      tx.category = categorize(tx);
+      tx.monthKey = monthKeyFromDate(tx.date);
+      tx.merchantNorm = normalizeName(tx.merchant);
+      tx.isMicro = (tx.amount > 0 && tx.amount < 100);
+      txns.push(tx);
+    }
+    if (isFinite(d) && d > 0){
+      const tx = { date, type:"received", merchant:(narration || "Deposit"), amount:d, source:sourceLabel };
+      tx.category = categorize(tx);
+      tx.monthKey = monthKeyFromDate(tx.date);
+      tx.merchantNorm = normalizeName(tx.merchant);
+      tx.isMicro = false;
+      txns.push(tx);
+    }
+  }
+  return txns;
+}
+
+function parseRowsGenericCellAware(rowsCells, sourceLabel){
+  // Generic: try to find columns by headers
+  const headers = (rowsCells[0] || []).map(c => (c ? (c.w ?? c.v ?? "") : "")).map(x=>String(x ?? ""));
+  const map = {};
+  headers.forEach((h, idx)=>{ map[normalizeHeader(h)] = idx; });
+  const pick = (cands) => { for (const c of cands){ if (map[c]!=null) return map[c]; } return null; };
+
+  const dateIdx = pick(["date","transactiondate","txndate","txn_date","createdat","timestamp"]) ?? 0;
+  const typeIdx = pick(["type","txntype","transactiontype","drcr","direction"]) ?? 1;
+  const merchantIdx = pick(["merchant","description","narration","payee","party","to","particulars"]) ?? 2;
+  const amountIdx = pick(["amount","amt","value","transactionamount"]) ?? 3;
+
+  const txns = [];
+  for (let i=1;i<rowsCells.length;i++){
+    const r = rowsCells[i] || [];
+    const date = excelCellToDateString(r[dateIdx]);
+    let type = normalizeName(excelCellToText(r[typeIdx]));
+    const merchant = excelCellToText(r[merchantIdx]);
+    let amount = parseNumberLoose(excelCellToText(r[amountIdx]));
+
+    if (!merchant || !isFinite(amount)) continue;
+
+    if (type.includes("rece") || type==="cr" || type.includes("credit")) type = "received";
+    else if (type.includes("self")) type = "self_transfer";
+    else if (type.includes("paid") || type.includes("debit") || type==="dr" || type.includes("sent")) type = "paid";
+    else {
+      if (amount < 0) { type = "paid"; amount = Math.abs(amount); }
+      else type = "paid";
+    }
+
+    const tx = { date, type, merchant, amount, source:sourceLabel };
+    tx.category = categorize(tx);
+    tx.monthKey = monthKeyFromDate(tx.date);
+    tx.merchantNorm = normalizeName(tx.merchant);
+    tx.isMicro = (tx.type==="paid" && tx.amount > 0 && tx.amount < 100);
+    txns.push(tx);
+  }
+  return txns;
+}
+
+async function parseExcelFile(file){
+  const data = await file.arrayBuffer();
+  const wb = XLSX.read(data, { type:"array", cellDates:true });
+  const sheetName = wb.SheetNames[0];
+  const ws = wb.Sheets[sheetName];
+
+  const rowsCellsAll = sheetToRowsWithCells(ws);
+  const headerRowIndex = findLikelyHeaderRow(rowsCellsAll);
+  const rowsCells = rowsCellsAll.slice(headerRowIndex);
+
+  const headers = (rowsCells[0] || []).map(c => (c ? (c.w ?? c.v ?? "") : "")).map(x=>String(x ?? ""));
+  const headersNorm = headers.map(normalizeHeader);
+
+  const src = file.name.toLowerCase().endsWith(".xls") ? "xls" : "xlsx";
+  if (isBankStatementHeaderMap(headersNorm)){
+    return parseRowsBankStatementCellAware(rowsCells, src);
+  }
+  return parseRowsGenericCellAware(rowsCells, src);
+}
+
+/* =========================
+   CSV parsing (bank + generic)
+========================= */
+function splitCsvLine(line){
+  const out = [];
+  let cur="", inQ=false;
+  for (let i=0;i<line.length;i++){
+    const ch=line[i];
+    if (ch === '"'){
+      if (inQ && line[i+1] === '"'){ cur+='"'; i++; }
+      else inQ=!inQ;
+    } else if (ch === "," && !inQ){
+      out.push(cur); cur="";
+    } else cur+=ch;
+  }
+  out.push(cur);
+  return out.map(s=>s.trim());
+}
+function parseCsvToRows(csvText){
+  const lines = csvText.replace(/\r/g,"").split("\n").filter(l=>l.trim().length>0);
+  return lines.map(splitCsvLine);
+}
+function parseRowsBankStatementPlain(rows, sourceLabel){
+  const headers = rows[0].map(x=>String(x ?? ""));
+  const cols = detectBankCols(headers);
+  const txns = [];
+  for (let i=1;i<rows.length;i++){
+    const r = rows[i] || [];
+    const date = String(r[cols.dateIdx] ?? "").trim();
+    const narration = String(r[cols.narrIdx] ?? "").trim();
+    const w = parseNumberLoose(r[cols.wIdx]);
+    const d = parseNumberLoose(r[cols.dIdx]);
+    if (!date && !narration && !isFinite(w) && !isFinite(d)) continue;
+
+    if (isFinite(w) && w > 0){
+      const tx = { date, type:"paid", merchant:(narration || "Withdrawal"), amount:w, source:sourceLabel };
+      tx.category = categorize(tx);
+      tx.monthKey = monthKeyFromDate(tx.date);
+      tx.merchantNorm = normalizeName(tx.merchant);
+      tx.isMicro = (tx.amount > 0 && tx.amount < 100);
+      txns.push(tx);
+    }
+    if (isFinite(d) && d > 0){
+      const tx = { date, type:"received", merchant:(narration || "Deposit"), amount:d, source:sourceLabel };
+      tx.category = categorize(tx);
+      tx.monthKey = monthKeyFromDate(tx.date);
+      tx.merchantNorm = normalizeName(tx.merchant);
+      tx.isMicro = false;
+      txns.push(tx);
+    }
+  }
+  return txns;
+}
+function parseRowsGenericPlain(rows, sourceLabel){
+  const headers = rows[0].map(x=>String(x ?? ""));
+  const map = {};
+  headers.forEach((h, idx)=>{ map[normalizeHeader(h)] = idx; });
+  const pick = (cands) => { for (const c of cands){ if (map[c]!=null) return map[c]; } return null; };
+
+  const dateIdx = pick(["date","transactiondate","txndate","txn_date","createdat","timestamp"]) ?? 0;
+  const typeIdx = pick(["type","txntype","transactiontype","drcr","direction"]) ?? 1;
+  const merchantIdx = pick(["merchant","description","narration","payee","party","to","particulars"]) ?? 2;
+  const amountIdx = pick(["amount","amt","value","transactionamount"]) ?? 3;
+
+  const txns = [];
+  for (let i=1;i<rows.length;i++){
+    const r = rows[i] || [];
+    const date = String(r[dateIdx] ?? "").trim();
+    let type = normalizeName(String(r[typeIdx] ?? ""));
+    const merchant = String(r[merchantIdx] ?? "").trim();
+    let amount = parseNumberLoose(r[amountIdx]);
+    if (!merchant || !isFinite(amount)) continue;
+
+    if (type.includes("rece") || type==="cr" || type.includes("credit")) type = "received";
+    else if (type.includes("self")) type = "self_transfer";
+    else if (type.includes("paid") || type.includes("debit") || type==="dr" || type.includes("sent")) type = "paid";
+    else {
+      if (amount < 0) { type = "paid"; amount = Math.abs(amount); }
+      else type = "paid";
+    }
+
+    const tx = { date, type, merchant, amount, source:sourceLabel };
+    tx.category = categorize(tx);
+    tx.monthKey = monthKeyFromDate(tx.date);
+    tx.merchantNorm = normalizeName(tx.merchant);
+    tx.isMicro = (tx.type==="paid" && tx.amount > 0 && tx.amount < 100);
+    txns.push(tx);
+  }
+  return txns;
+}
+
+/* =========================
+   PDF parsing (best effort)
+========================= */
+async function extractTextFromPdf(file){
+  const arrayBuffer = await file.arrayBuffer();
+  try{
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    let fullText = "";
+    for (let p=1; p<=pdf.numPages; p++){
+      const page = await pdf.getPage(p);
+      const textContent = await page.getTextContent();
+      fullText += textContent.items.map(i=>i.str).join("\n") + "\n";
+    }
+    return fullText;
+  }catch(e){
+    throw new Error("PDF could not be read. If it is protected or scanned, please upload the Excel/CSV version.");
+  }
+}
+function parseTransactionsFromPdfText(fullText){
+  const lines = fullText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const txns = [];
+  let currentDate = null;
+  let pending = null;
+
+  const dateRegex = /^(\d{2}\s+[A-Za-z]{3},\s+\d{4})$/;
+  const timeRegex = /^\d{1,2}:\d{2}\s+(AM|PM)$/i;
+  const paidToRegex = /^Paid to (.+)$/i;
+  const receivedFromRegex = /^Received from (.+)$/i;
+  const selfTransferRegex = /^Self transfer to (.+)$/i;
+  const amountRegex = /^₹\s?([\d,]+(?:\.\d+)?)$/;
+
+  for (const line of lines){
+    if (dateRegex.test(line)){ currentDate = line; continue; }
+    if (timeRegex.test(line)){ continue; }
+
+    let m;
+    if ((m = line.match(receivedFromRegex))){
+      pending = { date: currentDate, merchant: m[1].trim(), type:"received", amount:0, source:"pdf" };
+      continue;
+    }
+    if ((m = line.match(selfTransferRegex))){
+      pending = { date: currentDate, merchant: m[1].trim(), type:"self_transfer", amount:0, source:"pdf" };
+      continue;
+    }
+    if ((m = line.match(paidToRegex))){
+      pending = { date: currentDate, merchant: m[1].trim(), type:"paid", amount:0, source:"pdf" };
+      continue;
+    }
+    if (pending && amountRegex.test(line)){
+      pending.amount = parseNumberLoose(line);
+      pending.category = categorize(pending);
+      pending.monthKey = monthKeyFromDate(pending.date);
+      pending.merchantNorm = normalizeName(pending.merchant);
+      pending.isMicro = (pending.type==="paid" && pending.amount > 0 && pending.amount < 100);
+      txns.push(pending);
+      pending = null;
+    }
+  }
+  return txns;
+}
+
+/* =========================
+   Build Dashboard
+========================= */
+function buildDashboard(txns, periodStr){
+  const paid = txns.filter(t=>t.type==="paid");
+  const received = txns.filter(t=>t.type==="received");
+
+  const totalSpent = sumBy(paid, t=>t.amount);
+  const totalReceived = sumBy(received, t=>t.amount);
+  const net = totalSpent - totalReceived;
+
+  const monthPaid = groupBy(paid, t=>t.monthKey);
+  const monthRec  = groupBy(received, t=>t.monthKey);
+  const monthKeys = Array.from(new Set(txns.map(t=>t.monthKey))).filter(k=>k && k!=="Unknown");
+
+  const monthIndex = (mk)=>{
+    const m = mk.match(/^([A-Za-z]{3})\s+(\d{4})$/);
+    if(!m) return 0;
+    const monMap = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+    return Number(m[2])*12 + (monMap[m[1]] ?? 0);
+  };
+  monthKeys.sort((a,b)=>monthIndex(a)-monthIndex(b));
+  const monthsCount = Math.max(1, monthKeys.length || 1);
+
+  const avgSpent = totalSpent / monthsCount;
+  const avgReceived = totalReceived / monthsCount;
+  const avgSurplus = avgReceived - avgSpent;
+
+  document.getElementById("spent").textContent = fmtINR(totalSpent);
+  document.getElementById("received").textContent = fmtINR(totalReceived);
+  document.getElementById("net").textContent = fmtINR(net);
+  document.getElementById("surplus").textContent = fmtINR(avgSurplus);
+  document.getElementById("periodMeta").textContent = "Period: " + (periodStr || "From uploaded file");
+
+  const monthTbody = document.getElementById("monthTable");
+  monthTbody.innerHTML = "";
+  const months = [];
+  const paidVals = [];
+  for (const m of monthKeys){
+    const p = sumBy(monthPaid.get(m) || [], x=>x.amount);
+    const r = sumBy(monthRec.get(m) || [], x=>x.amount);
+    const n = p - r;
+    months.push(m);
+    paidVals.push(p);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${m}</td><td class="mono">${fmtINR(p)}</td><td class="mono">${fmtINR(r)}</td><td class="mono">${fmtINR(n)}</td>`;
+    monthTbody.appendChild(tr);
+  }
+  document.getElementById("trendSvgWrap").innerHTML = trendSvg(months.length?months:["—"], months.length?paidVals:[0]);
+
+  const catMap = groupBy(paid, t=>t.category);
+  const cats = [];
+  for (const [cat, items] of catMap.entries()){
+    cats.push({cat, amt: sumBy(items, x=>x.amount), count: items.length});
+  }
+  cats.sort((a,b)=>b.amt-a.amt);
+
+  const catTbody = document.getElementById("catTable");
+  catTbody.innerHTML = "";
+  cats.forEach(c=>{
+    const share = pct(c.amt, totalSpent);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${c.cat}</td>
+      <td class="mono">${fmtINR(c.amt)}</td>
+      <td>
+        <div class="bar"><div style="width:${Math.min(100,share).toFixed(1)}%"></div></div>
+        <div class="muted" style="margin-top:6px">${share.toFixed(1)}%</div>
+      </td>`;
+    catTbody.appendChild(tr);
+  });
+
+  const merchMap = groupBy(paid, t=>t.merchantNorm);
+  const merchants = [];
+  for (const [mn, items] of merchMap.entries()){
+    merchants.push({merchant: items[0].merchant, count: items.length, amt: sumBy(items, x=>x.amount)});
+  }
+  merchants.sort((a,b)=>b.amt-a.amt);
+
+  const mTbody = document.getElementById("merchantTable");
+  mTbody.innerHTML = "";
+  merchants.slice(0,12).forEach(m=>{
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${m.merchant}</td><td class="mono">${m.count}</td><td class="mono">${fmtINR(m.amt)}</td>`;
+    mTbody.appendChild(tr);
+  });
+
+  const micro = paid.filter(t=>t.isMicro);
+  document.getElementById("microCount").textContent = micro.length.toLocaleString("en-IN");
+  document.getElementById("microAmount").textContent = fmtINR(sumBy(micro, t=>t.amount));
+
+  const scoreObj = computeMoneyHealthScore({paid, totalSpent, cats, microCount: micro.length, merchants});
+  renderScore(scoreObj);
+
+  window.__DASH_DATA__ = { period: periodStr || null, txns, cats, avgSurplus };
+  document.getElementById("exportTxCsvBtn").classList.remove("hidden");
+  document.getElementById("exportSummaryCsvBtn").classList.remove("hidden");
+  document.getElementById("runMode").textContent = `Done (${txns.length} rows)`;
+
+  // auto-fill SIP budget with estimated surplus if empty
+  const sipBudget = document.getElementById("sipBudget");
+  if (!sipBudget.value && isFinite(avgSurplus) && avgSurplus > 0) {
+    sipBudget.value = Math.round(avgSurplus / 100) * 100;
+  }
+}
+
+/* =========================
+   Exports
+========================= */
+function toCsv(rows){
+  const esc = (v) => {
+    const s = String(v ?? "");
+    if (/[",\n]/.test(s)) return `"${s.replace(/"/g,'""')}"`;
+    return s;
+  };
+  return rows.map(r => r.map(esc).join(",")).join("\n");
+}
+function downloadText(filename, text){
+  const blob = new Blob([text], {type:"text/csv;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+function exportTransactionsCsv(){
+  const txns = window.__DASH_DATA__?.txns || [];
+  const rows = [["date","month","type","merchant","category","amount","source"]];
+  txns.forEach(t=> rows.push([t.date, t.monthKey, t.type, t.merchant, t.category, t.amount, t.source || ""]));
+  downloadText("transactions.csv", toCsv(rows));
+}
+function exportCategorySummaryCsv(){
+  const paid = (window.__DASH_DATA__?.txns || []).filter(t=>t.type==="paid");
+  const total = sumBy(paid, t=>t.amount);
+  const catMap = groupBy(paid, t=>t.category);
+
+  const rows = [["category","amount","share_percent","count"]];
+  const cats = [];
+  for (const [cat, items] of catMap.entries()){
+    const amt = sumBy(items, x=>x.amount);
+    cats.push({cat, amt, share: pct(amt,total), count: items.length});
+  }
+  cats.sort((a,b)=>b.amt-a.amt);
+  cats.forEach(c=> rows.push([c.cat, c.amt, c.share.toFixed(2), c.count]));
+  downloadText("category_summary.csv", toCsv(rows));
+}
+
+/* =========================
+   Analyze file
+========================= */
+async function analyzeFile(file){
+  const name = (file?.name || "").toLowerCase();
+  document.getElementById("runMode").textContent = "Reading…";
+
+  if (name.endsWith(".xlsx") || name.endsWith(".xls")){
+    document.getElementById("runMode").textContent = "Parsing Excel…";
+    const txns = await parseExcelFile(file);
+    if (txns.length < 2) throw new Error("Excel could not be parsed. Please check the statement table columns.");
+    txns.forEach(t=>{
+      t.category = t.category || categorize(t);
+      t.monthKey = t.monthKey || monthKeyFromDate(t.date);
+      t.merchantNorm = t.merchantNorm || normalizeName(t.merchant);
+      t.isMicro = (t.type==="paid" && t.amount > 0 && t.amount < 100);
+    });
+    buildDashboard(txns, "From Excel upload");
+    return;
+  }
+
+  if (name.endsWith(".csv")){
+    document.getElementById("runMode").textContent = "Parsing CSV…";
+    const text = await file.text();
+    const rowsAll = parseCsvToRows(text);
+    const headerRowIndex = findLikelyHeaderRow(rowsAll);
+    const rows = rowsAll.slice(headerRowIndex);
+
+    const headers = (rows[0] || []).map(x=>String(x ?? ""));
+    const headersNorm = headers.map(normalizeHeader);
+
+    let txns = [];
+    if (isBankStatementHeaderMap(headersNorm)){
+      txns = parseRowsBankStatementPlain(rows, "csv");
+    } else {
+      txns = parseRowsGenericPlain(rows, "csv");
+    }
+    if (txns.length < 2) throw new Error("CSV could not be parsed. Please check the statement table columns.");
+    buildDashboard(txns, "From CSV upload");
+    return;
+  }
+
+  if (name.endsWith(".pdf")){
+    document.getElementById("runMode").textContent = "Parsing PDF…";
+    const fullText = await extractTextFromPdf(file);
+    const txns = parseTransactionsFromPdfText(fullText);
+    if (txns.length < 10){
+      document.getElementById("hintBox").innerHTML =
+        `<b>Note:</b> Only a few transactions were extracted from this PDF. If the PDF is protected/scanned, please upload the Excel/CSV version for accurate results.`;
+    }
+    buildDashboard(txns, "From PDF upload");
+    return;
+  }
+
+  throw new Error("Unsupported file. Please upload PDF / Excel (.xls/.xlsx) / CSV.");
+}
+
+/* =========================
+   Demo
+========================= */
+function demoMode(){
+  const txns = [
+    {date:"01/09/2025", merchant:"AMAZON", type:"paid", amount:2183.23, source:"demo"},
+    {date:"02/09/2025", merchant:"BAKERY", type:"paid", amount:608, source:"demo"},
+    {date:"11/10/2025", merchant:"HP PETROL", type:"paid", amount:1800, source:"demo"},
+    {date:"26/10/2025", merchant:"SALARY", type:"received", amount:170000, source:"demo"},
+    {date:"06/11/2025", merchant:"SCHOOL FEES", type:"paid", amount:7000, source:"demo"},
+  ].map(t=>{
+    t.category = categorize(t);
+    t.monthKey = monthKeyFromDate(t.date);
+    t.merchantNorm = normalizeName(t.merchant);
+    t.isMicro = (t.type==="paid" && t.amount > 0 && t.amount < 100);
+    return t;
+  });
+  buildDashboard(txns, "Demo");
+  document.getElementById("runMode").textContent = "Demo";
+}
+
+/* =========================
+   SIP calculator
+========================= */
+function calcSIP(targetFV, years, annualRate){
+  const n = Math.max(1, Math.round(years * 12));
+  const r = (annualRate/100) / 12;
+  if (r <= 0) return targetFV / n;
+  // FV of SIP (ordinary annuity): FV = P * [((1+r)^n - 1)/r]
+  // => P = FV / factor
+  const factor = (Math.pow(1+r, n) - 1) / r;
+  return targetFV / factor;
+}
+function calcFutureValueFromSIP(pmt, years, annualRate){
+  const n = Math.max(1, Math.round(years * 12));
+  const r = (annualRate/100) / 12;
+  if (r <= 0) return pmt * n;
+  const fv = pmt * ((Math.pow(1+r, n) - 1) / r);
+  return fv;
+}
+
+/* =========================
+   Loan calculations
+========================= */
+function emi(P, annualRate, months){
+  const r = (annualRate/100)/12;
+  if (r <= 0) return P / months;
+  return P * r * Math.pow(1+r, months) / (Math.pow(1+r, months) - 1);
+}
+function simulateLoan(P, annualRate, months, extra){
+  const r = (annualRate/100)/12;
+  const baseEMI = emi(P, annualRate, months);
+  const pay = baseEMI + Math.max(0, extra);
+
+  let bal = P;
+  let m = 0;
+  let totalInterest = 0;
+
+  // safety cap
+  const cap = 2000;
+
+  while (bal > 0.01 && m < cap){
+    const interest = bal * r;
+    let principalPay = pay - interest;
+    if (principalPay <= 0) {
+      // payment doesn't even cover interest
+      return { baseEMI, pay, monthsPaid:null, totalInterest:null, error:"Extra payment too low. Monthly payment is not covering interest." };
+    }
+    if (principalPay > bal) principalPay = bal;
+    bal -= principalPay;
+    totalInterest += interest;
+    m++;
+  }
+  return { baseEMI, pay, monthsPaid:m, totalInterest, error:null };
+}
+function totalInterestNoExtra(P, annualRate, months){
+  const baseEMI = emi(P, annualRate, months);
+  const r = (annualRate/100)/12;
+  let bal = P;
+  let totalInterest = 0;
+  for (let m=0; m<months; m++){
+    const interest = bal * r;
+    let principalPay = baseEMI - interest;
+    if (principalPay > bal) principalPay = bal;
+    bal -= principalPay;
+    totalInterest += interest;
+    if (bal <= 0.01) break;
+  }
+  return { baseEMI, totalInterest };
+}
+
+/* =========================
+   Events
+========================= */
+document.getElementById("themeBtn").addEventListener("click", ()=>{
+  const cur = document.documentElement.getAttribute("data-theme") || "light";
+  setTheme(cur === "dark" ? "light" : "dark");
+  if (window.__DASH_DATA__?.txns){
+    buildDashboard(window.__DASH_DATA__.txns, window.__DASH_DATA__.period || "From uploaded file");
+  }
+});
+document.getElementById("analyzeBtn").addEventListener("click", async ()=>{
+  const file = document.getElementById("fileAny").files[0];
+  if (!file) return alert("Please select a file first.");
+  try{
+    await analyzeFile(file);
+  }catch(e){
+    console.error(e);
+    alert((e && e.message) ? e.message : "Could not process this file. Please upload Excel/CSV.");
+    document.getElementById("runMode").textContent = "Error";
+  }
+});
+document.getElementById("demoBtn").addEventListener("click", demoMode);
+document.getElementById("exportTxCsvBtn").addEventListener("click", exportTransactionsCsv);
+document.getElementById("exportSummaryCsvBtn").addEventListener("click", exportCategorySummaryCsv);
+
+document.getElementById("ctaBtn").textContent = CTA_LABEL;
+document.getElementById("ctaBtn").addEventListener("click", ()=> window.open(CTA_URL, "_blank", "noopener"));
+
+document.getElementById("sipCalcBtn").addEventListener("click", ()=>{
+  const goal = parseNumberLoose(document.getElementById("sipGoal").value);
+  const years = parseNumberLoose(document.getElementById("sipYears").value);
+  const rate = parseNumberLoose(document.getElementById("sipRate").value);
+  const budget = parseNumberLoose(document.getElementById("sipBudget").value);
+
+  if (!isFinite(goal) || !isFinite(years) || !isFinite(rate) || goal<=0 || years<=0) {
+    document.getElementById("sipResult").textContent = "Please enter valid goal, years, and rate.";
+    return;
+  }
+
+  const required = calcSIP(goal, years, rate);
+  const requiredRound = Math.ceil(required/100)*100;
+
+  let msg = `To target ${fmtINR(goal)} in ${years} years (assumed ${rate}% p.a.), estimated SIP is ~ ${fmtINR(requiredRound)} per month.`;
+
+  if (isFinite(budget) && budget > 0){
+    const fv = calcFutureValueFromSIP(budget, years, rate);
+    msg += `\n\nWith a monthly SIP of ${fmtINR(budget)}, estimated accumulation may be ~ ${fmtINR(Math.round(fv))} in ${years} years (subject to market performance).`;
+    if (window.__DASH_DATA__?.avgSurplus != null){
+      const s = window.__DASH_DATA__.avgSurplus;
+      if (s > 0) msg += `\n\nBased on your statement, an estimated average monthly surplus is ${fmtINR(s)}. You can consider keeping SIP within your comfortable monthly surplus.`;
+    }
+  }
+
+  document.getElementById("sipResult").textContent = msg;
+});
+
+document.getElementById("loanCalcBtn").addEventListener("click", ()=>{
+  const P = parseNumberLoose(document.getElementById("loanP").value);
+  const R = parseNumberLoose(document.getElementById("loanR").value);
+  const N = parseNumberLoose(document.getElementById("loanN").value);
+  const extra = parseNumberLoose(document.getElementById("loanExtra").value);
+
+  if (!isFinite(P) || !isFinite(R) || !isFinite(N) || P<=0 || R<0 || N<=0) {
+    document.getElementById("loanResult").textContent = "Please enter valid loan principal, rate, and tenure.";
+    return;
+  }
+
+  const base = totalInterestNoExtra(P, R, N);
+  const sim = simulateLoan(P, R, N, isFinite(extra)?extra:0);
+
+  if (sim.error){
+    document.getElementById("loanResult").textContent = sim.error;
+    return;
+  }
+
+  const monthsSaved = N - sim.monthsPaid;
+  const interestSaved = base.totalInterest - sim.totalInterest;
+
+  const msg =
+    `Estimated EMI (without extra): ${fmtINR(Math.round(base.baseEMI))} / month.\n\n` +
+    `With an extra payment of ${fmtINR(Math.round(extra||0))} per month, estimated closure time becomes ~ ${sim.monthsPaid} months.\n` +
+    `That’s about ${monthsSaved > 0 ? monthsSaved : 0} months faster, with an estimated interest saving of ~ ${fmtINR(Math.round(Math.max(0,interestSaved)))}.\n\n` +
+    `This is a simple calculation for guidance. Actual results depend on your loan terms and lender rules.`;
+
+  document.getElementById("loanResult").textContent = msg;
+});
+
+/* =========================
+   Google Translate
+========================= */
+window.googleTranslateElementInit = function(){
+  try{
+    new google.translate.TranslateElement(
+      { pageLanguage: 'en', includedLanguages: 'en,ml,hi,ta,kn', layout: google.translate.TranslateElement.InlineLayout.SIMPLE },
+      'google_translate_element'
+    );
+  }catch(e){}
+};
+
+/* =========================
+   Discourage copying (cannot fully prevent)
+========================= */
+document.addEventListener("contextmenu", (e)=> e.preventDefault());
+document.addEventListener("keydown", (e)=>{
+  const k = e.key.toLowerCase();
+  const ctrl = e.ctrlKey || e.metaKey;
+  if (ctrl && (k === "u" || k === "s" || k === "p" || k === "c" || k === "x" || k === "i" || k === "j")) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  if (e.key === "F12") { e.preventDefault(); e.stopPropagation(); }
+});
+</script>
+
+<script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+</body>
+</html>
